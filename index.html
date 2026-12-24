@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Cuy Saltarín</title>
-<meta name="claude:search" content="A one-tap rhythm platformer for kids, in Spanish. A guinea pig in a woolly hat runs by itself and the player taps to jump over agaves, crates and rivers, or holds to fly a condor. Three illustrated levels (volcano, beach, night jungle), an endless mode, a who-is-playing screen with separate progress for each child, three difficulties including one where the player never loses, corn to collect and colors to unlock. Similar genre: auto-runner, rhythm jumping game.">
+<meta name="claude:search" content="A one-tap rhythm platformer for kids, in Spanish. A guinea pig in a woolly hat runs by itself and the player taps, or presses OK on a TV remote, to jump over agaves, crates and rivers, or holds to fly a condor. Three illustrated levels (volcano, beach, night jungle), an endless mode, a who-is-playing screen with separate progress for each child, three difficulties including one where the player never loses, corn to collect and colors to unlock. Similar genre: auto-runner, rhythm jumping game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&family=Nunito:wght@700;900&display=swap">
 <style>
@@ -16,6 +16,13 @@ button{font:900 16px/1.15 Nunito,sans-serif;color:var(--ink);border:0;border-rad
 button:active{transform:translateY(3px);box-shadow:0 1px 0 #3a173055}
 button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 [hidden]{display:none!important}
+.keys button:focus{outline:6px solid #fff;outline-offset:3px;box-shadow:0 0 0 12px var(--ink)}
+/* TVs often crop the picture edges */
+.keys #hud{padding:3vh 3vw 0}
+.keys #menu{padding:3vh 3vw}
+/* big TV screens: enlarge the menus so they read from the sofa */
+@media (orientation:landscape) and (min-width:1200px) and (min-height:680px){#menu>*,#who>*,#hud,#card{zoom:1.3}}
+@media (orientation:landscape) and (min-width:1800px) and (min-height:950px){#menu>*,#who>*,#hud,#card{zoom:1.9}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -43,7 +50,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 #skins [data-i="1"]{color:var(--ink);text-shadow:none}
 #skins [aria-pressed=true]{border-color:var(--ink)}
 #skins .lock{filter:saturate(.35) brightness(.75)}
-@media (orientation:landscape) and (max-height:620px){
+@media (orientation:landscape){
  #menu{flex-direction:row;align-items:center;gap:20px}
  #menu header{flex:0 1 40%;align-self:flex-start}
  #menu h1{font-size:clamp(30px,5.4vw,52px)}
@@ -262,6 +269,7 @@ function music(n, song) {
 }
 
 /* ---------- state ---------- */
+let lift = 0, dialogAt = 0;
 let state = 'who', bumps = 0, blink = 0, L = buildLevel('____________'), P = newPlayer(2), idx = 0, speed = 5, got = new Set(), tries = 1;
 let held = false, pressed = false, note = 0, spin = 0, squash = 0, deadT = 0, shake = 0, checkpoint = 0, bits = [], time = 0, menuX = 0, backTo = 'play';
 const pointers = new Set();
@@ -281,10 +289,10 @@ function spawn(x) {
   state = 'play';
 }
 function menu() {
-  state = 'menu'; $('who').hidden = true; $('menu').hidden = false; $('box').hidden = true; $('hud').hidden = true; L = buildLevel('____________'); P = newPlayer(2); bits = []; spin = 0; drawMenu();
+  state = 'menu'; $('who').hidden = true; $('menu').hidden = false; $('box').hidden = true; $('hud').hidden = true; L = buildLevel('____________'); P = newPlayer(2); bits = []; spin = 0; drawMenu(); focusFirst($('levels'));
 }
 function dialog(title, text, label, fn) {
-  $('cardT').textContent = title; $('cardP').textContent = text; $('go').textContent = label; $('go').onclick = fn; $('box').hidden = false;
+  $('cardT').textContent = title; $('cardP').textContent = text; $('go').textContent = label; $('go').onclick = fn; $('box').hidden = false; dialogAt = performance.now(); focusFirst($('box'));
 }
 function pause() {
   if (state !== 'play' && state !== 'dead') return;
@@ -320,7 +328,7 @@ function burst(x, y, n, colors) {
 }
 
 function update(dt) {
-  time += dt; shake = Math.max(0, shake - dt); squash *= Math.exp(-dt * 10); blink -= dt;
+  time += dt; shake = Math.max(0, shake - dt); squash *= Math.exp(-dt * 10); blink -= dt; lift -= dt;
   for (const b of bits) { b.t -= dt; b.vy -= 14 * dt; b.x += b.vx * dt; b.y += b.vy * dt; }
   bits = bits.filter(b => b.t > 0);
   if (state === 'menu' || state === 'who') { menuX += dt * 3; return; }
@@ -339,7 +347,8 @@ function update(dt) {
   bank += Math.min(speed * dt, 1.5);
   while (bank >= STEP && state === 'play') {
     bank -= STEP;
-    stepPlayer(P, L, held || pressed, pressed); pressed = false;
+    if (pressed) lift = .22;
+    stepPlayer(P, L, held || pressed || (P.fly && lift > 0), pressed); pressed = false;
     if (P.event === 'jump') { tone(330, .14, 'square', .06, 620); squash = -.25; }
     if (P.event === 'ring') { tone(520, .2, 'square', .08, 1040); burst(P.x, P.y + .4, 10, ['#fff', '#7df0c8']); squash = -.3; }
     if (P.event === 'pad') { tone(200, .3, 'square', .09, 900); squash = -.4; }
@@ -364,9 +373,9 @@ const THEMES = [
   { sky: ['#27b5d6', '#c9f4e4'], sun: '#ffffff', far: '#6fcbd0', mid: '#2a9aa8', near: '#127384', top: '#ffe3a0', soil: '#e2a95f', deep: '#c4854a', water: '#0f7fb8', leaf: '#e2543f', leaf2: '#b23440' },
   { sky: ['#1b1650', '#6a3f9e'], sun: '#ffeec2', far: '#4a3388', mid: '#352570', near: '#231a55', top: '#3fc28d', soil: '#2c2358', deep: '#1c1642', water: '#3b7be0', leaf: '#ff7fb0', leaf2: '#c44a8a' },
 ];
-let W, H, U, GY, dpr, sky = [];
+let W, H, U, GY, dpr, quality = 2, sky = [];
 function resize() {
-  const d = Math.min(2, devicePixelRatio || 1);
+  const d = Math.min(quality, devicePixelRatio || 1);
   if (W === cv.clientWidth && H === cv.clientHeight && d === dpr) return;
   dpr = d; W = cv.clientWidth; H = cv.clientHeight;
   cv.width = W * dpr; cv.height = H * dpr;
@@ -485,7 +494,7 @@ function draw() {
   if (shake > 0) g.translate((Math.random() - .5) * shake * 30, (Math.random() - .5) * shake * 30);
   backdrop(t, n, cam); floor(t, cam, inMenu ? [] : L.pits, sx);
   if (state === 'who') return;
-  if (inMenu) { const land = W > H && H < 620, x = land ? W * .2 : W / 2, s = land ? Math.min(H * .34, W * .17) : Math.min(W * .3, H * .17), base = land ? GY + 4 : Math.min(GY, $('panel').getBoundingClientRect().top - 14), hop = Math.abs(Math.sin(time * 3.2)); oval(x, base, s * (.7 - hop * .2), s * .07, 0, '#3a173044'); drawHero(x, base - hop * s * .3, s, 0, hop < .15 ? .06 : 0, time * 12, save.skin); return; }
+  if (inMenu) { const land = W > H, x = land ? W * .2 : W / 2, s = land ? Math.min(H * .34, W * .17) : Math.min(W * .3, H * .17), base = land ? GY + 4 : Math.min(GY, $('panel').getBoundingClientRect().top - 14), hop = Math.abs(Math.sin(time * 3.2)); oval(x, base, s * (.7 - hop * .2), s * .07, 0, '#3a173044'); drawHero(x, base - hop * s * .3, s, 0, hop < .15 ? .06 : 0, time * 12, save.skin); return; }
   const see = (x, w = 1) => x + w > cam - 1.5 && x < cam + W / U + 1.5;
   for (const f of L.fly) for (const e of f) if (see(e, 2)) { const X = sx(e), q = e === f[0]; g.lineWidth = U * .2; g.strokeStyle = q ? '#ffc928' : '#fff'; g.beginPath(); g.ellipse(X, sy(q ? .9 : 3.6), U * .55, U * (q ? 1.5 : 3.6), 0, 0, 7); g.stroke(); g.globalAlpha = .3; g.fillStyle = '#fff'; g.fill(); g.globalAlpha = 1; }
   if (save.mode === 'easy' && !endless()) for (const f of L.flags) if (see(f)) { const X = sx(f), on = checkpoint >= f; g.fillStyle = '#7a3f22'; g.fillRect(X - 3, sy(2), 6, U * 2); shape(on ? '#ffc928' : '#fff', () => { g.moveTo(X, sy(2)); g.quadraticCurveTo(X + U * .5, sy(2.15 + Math.sin(time * 5) * .1), X + U * .95, sy(1.65)); g.lineTo(X, sy(1.25)); }); }
@@ -505,12 +514,12 @@ function draw() {
     g.globalAlpha = 1;
   }
   for (const b of bits) disc(sx(b.x), sy(b.y), b.r * U, b.c);
-  if (state === 'play' && P.x < 9 && idx !== 3) hint('Toca la pantalla para saltar');
-  const fl = L.fly.find(f => P.x > f[0] - 5 && P.x < f[0] + 9); if (state === 'play' && fl) hint('Mantén para subir, suelta para bajar');
-  const ri = L.rings.find(r => P.x > r.x - 7 && P.x < r.x); if (state === 'play' && ri && save.mode === 'easy') hint('Salta y toca otra vez en el aro');
+  if (state === 'play' && P.x < 9 && idx !== 3) hint(tv() ? 'Presiona OK para saltar' : 'Toca la pantalla para saltar');
+  const fl = L.fly.find(f => P.x > f[0] - 5 && P.x < f[0] + 9); if (state === 'play' && fl) hint(tv() ? 'OK para subir, suelta para bajar' : 'Mantén para subir, suelta para bajar');
+  const ri = L.rings.find(r => P.x > r.x - 7 && P.x < r.x); if (state === 'play' && ri && save.mode === 'easy') hint(tv() ? 'Salta y presiona OK otra vez en el aro' : 'Salta y toca otra vez en el aro');
 }
 function hint(s) {
-  const z = Math.min(20, W / 19); g.font = `900 ${z}px Nunito,sans-serif`; g.textAlign = 'center'; const w = g.measureText(s).width + 32, y = Math.max(84, GY - U * 8.6);
+  const z = Math.max(Math.min(20, W / 19), H / 28); g.font = `900 ${z}px Nunito,sans-serif`; g.textAlign = 'center'; const w = g.measureText(s).width + 32, y = Math.max(H > 680 && W > H ? H * .13 : 84, GY - U * 8.6);
   rr(W / 2 - w / 2, y, w, z * 2.1, z, '#fff6df'); g.fillStyle = '#3a1730'; g.fillText(s, W / 2, y + z * 1.4);
 }
 
@@ -521,8 +530,8 @@ function drawWho() {
   $('kids').querySelectorAll('canvas').forEach((c, i) => { g = c.getContext('2d'); drawHero(124, 204, 150, 0, 0, null, saves[i].skin, PLAYERS[i]); });
   g = mainCtx;
 }
-function who() { state = 'who'; $('menu').hidden = true; $('who').hidden = false; drawWho(); }
-function choose(p) { player = p; save = load(p); if (bus) bus.gain.value = save.mute ? 0 : .5; showMute(); menu(); }
+function who() { state = 'who'; $('menu').hidden = true; $('who').hidden = false; drawWho(); focusFirst($('kids')); }
+function choose(p) { guardBack(); player = p; save = load(p); if (bus) bus.gain.value = save.mute ? 0 : .5; showMute(); menu(); }
 $('kids').onclick = e => { const b = e.target.closest('button'); if (b) { initAudio(); choose(PLAYERS[+b.dataset.i]); } };
 $('guest').onclick = () => { initAudio(); choose(GUEST); };
 $('chip').onclick = who;
@@ -536,7 +545,7 @@ function drawMenu() {
   $('chip').textContent = player.name ? `¡Hola, ${player.name}! Cambiar` : 'Invitado. Cambiar';
 }
 $('levels').onclick = e => { const b = e.target.closest('button'); if (b) { initAudio(); start(+b.dataset.i); } };
-$('skins').onclick = e => { const b = e.target.closest('button'); if (b) { save.skin = +b.dataset.i; store(); drawMenu(); } };
+$('skins').onclick = e => { const b = e.target.closest('button'); if (b) { save.skin = +b.dataset.i; store(); drawMenu(); focusFirst($('skins'), $('skins').children[save.skin]); } };
 $('modes').onclick = e => { const b = e.target.closest('button'); if (b) { save.mode = b.dataset.m; store(); drawMenu(); } };
 $('pause').onclick = pause; $('back').onclick = () => { if (state === 'pause') record(); menu(); };
 const showMute = () => { $('wave').style.display = save.mute ? 'none' : ''; $('mute').setAttribute('aria-pressed', !save.mute); };
@@ -547,15 +556,66 @@ cv.addEventListener('pointerdown', e => { e.preventDefault(); pointers.add(e.poi
 for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { pointers.delete(e.pointerId); held = pointers.size > 0; });
 for (const k of ['touchstart', 'touchmove']) cv.addEventListener(k, e => e.preventDefault(), { passive: false });
 addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- TV remote and keyboard ---------- */
+const tv = () => document.body.classList.contains('keys');
+const KEYS = { Select: 'Enter', ' ': 'Enter', Spacebar: 'Enter', Escape: 'Back', Backspace: 'Back', GoBack: 'Back', BrowserBack: 'Back', XF86Back: 'Back', MediaPlayPause: 'Pause', p: 'Pause' };
+const CODES = { 13: 'Enter', 23: 'Enter', 32: 'Enter', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown', 27: 'Back', 8: 'Back', 461: 'Back', 10009: 'Back', 179: 'Pause' };
+const keyName = e => { const k = KEYS[e.key] || e.key; return /^(Enter|Arrow\w+|Back|Pause)$/.test(k) ? k : CODES[e.keyCode]; };
+const screenBox = () => $('box').hidden ? (state === 'who' ? $('who') : $('menu')) : $('box');
+const usable = b => !b.disabled && b.getClientRects().length > 0;
+function focusFirst(box, el) { if (tv()) (el || [...box.querySelectorAll('button')].find(usable))?.focus(); }
+function moveFocus(key, box) {
+  const at = document.activeElement.getBoundingClientRect(), cx = at.left + at.width / 2, cy = at.top + at.height / 2;
+  let best = null, score = Infinity;
+  for (const b of box.querySelectorAll('button')) {
+    if (b === document.activeElement || !usable(b)) continue;
+    const q = b.getBoundingClientRect(), dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy, side = key === 'ArrowLeft' || key === 'ArrowRight';
+    const ahead = side ? (key === 'ArrowLeft' ? -dx : dx) : (key === 'ArrowUp' ? -dy : dy), off = Math.abs(side ? dy : dx);
+    if (ahead > 6 && ahead + off * 2.4 < score) { score = ahead + off * 2.4; best = b; }
+  }
+  if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); tone(500, .05, 'sine', .1); }
+}
+function goBack() {
+  if (state === 'play' || state === 'dead') pause();
+  else if (!$('box').hidden) $('back').click();
+  else if (state === 'menu') who();
+}
+// Many TV browsers turn the Back button into "previous page", so keep one spare history entry.
+let guarded = false;
+function guardBack() { if (!guarded) try { history.pushState(null, ''); guarded = true; } catch (e) {} }
+addEventListener('popstate', () => { guarded = false; goBack(); if (state !== 'who') guardBack(); });
 addEventListener('keydown', e => {
-  if (e.key === 'Escape' || e.key === 'p') return pause();
-  if ((e.code === 'Space' || e.code === 'ArrowUp') && (state === 'play' || state === 'dead')) { e.preventDefault(); if (!e.repeat) { held = pressed = true; } }
+  const k = keyName(e); if (!k || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (k === 'Back') { if (state === 'who') return; e.preventDefault(); if (!e.repeat) goBack(); return; }
+  e.preventDefault();
+  const first = !tv(); document.body.classList.add('keys');
+  if (k === 'Pause') { if (!e.repeat) state === 'pause' ? $('go').click() : pause(); return; }
+  if (state === 'play' || state === 'dead') {
+    if (k === 'ArrowDown') { if (!e.repeat) pause(); }
+    else if ((k === 'Enter' || k === 'ArrowUp') && !e.repeat) { held = pressed = true; initAudio(); }
+    return;
+  }
+  const box = screenBox(); if (state === 'win' && box.id !== 'box') return;
+  if (first || !box.contains(document.activeElement)) return focusFirst(box, box.id === 'menu' ? $('levels').firstElementChild : null);
+  if (k !== 'Enter') return moveFocus(k, box);
+  // ignore jump presses that arrive just as a dialog opens
+  if (!e.repeat && (box.id !== 'box' || performance.now() - dialogAt > 700)) document.activeElement.click();
 });
-addEventListener('keyup', e => { if (e.code === 'Space' || e.code === 'ArrowUp') held = false; });
+addEventListener('keyup', e => { const k = keyName(e); if (k === 'Enter' || k === 'ArrowUp') { held = pointers.size > 0; if (document.activeElement.tagName === 'BUTTON') e.preventDefault(); } });
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.remove('keys'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 let last = 0, bank = 0;
-function frame(now) { const dt = last ? Math.min(.05, (now - last) / 1000) : 0; last = now; update(dt); draw(); requestAnimationFrame(frame); }
+// TV boxes have weak graphics chips: if frames run slow, draw at a lower resolution.
+let slow = 0, frames = 0;
+function watchSpeed(ms) {
+  if (ms > 200 || quality <= .6) return;
+  slow += ms; if (++frames < 45) return;
+  if (slow / frames > 24) { quality = Math.max(.6, Math.min(quality, devicePixelRatio || 1) * .7); resize(); }
+  slow = frames = 0;
+}
+function frame(now) { if (last) watchSpeed(now - last); const dt = last ? Math.min(.05, (now - last) / 1000) : 0; last = now; update(dt); draw(); requestAnimationFrame(frame); }
 new ResizeObserver(resize).observe(cv);
 resize(); showMute(); drawWho(); requestAnimationFrame(frame);
 </script>

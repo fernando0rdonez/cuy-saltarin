@@ -1,10 +1,12 @@
 # Cuy Saltarín
 
+## [▶ Jugar ahora](https://fernando0rdonez.github.io/cuy-saltarin/)
+
 A one-tap rhythm runner for kids. A guinea pig in a woolly hat runs by itself; tap to jump, hold to keep jumping. The interface is in Spanish.
 
 ## Play
 
-Open `index.html` in any modern browser. There is no build step and nothing to install. Everything is in that one file; only the fonts load from Google Fonts.
+Play it at https://fernando0rdonez.github.io/cuy-saltarin/, or open `index.html` in any modern browser. There is no build step and nothing to install. Everything is in that one file; only the fonts load from Google Fonts.
 
 | Input | Action |
 | --- | --- |
